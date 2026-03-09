@@ -143,9 +143,15 @@ def parse_infinite_mass_dat(filepath: str | Path) -> List[Curve]:
     for col in df.columns:
         if col.lower() == 'time':
             continue
+            
+        vals = df[col].values
+        # Invert Z-directed forces/moments for standard engineering sign convention
+        if col.lower().endswith('z'):
+             vals = vals * -1.0
+             
         c = Curve(
             time=time_data,
-            values=df[col].values,
+            values=vals,
             name=col,
             node_id=None
         )

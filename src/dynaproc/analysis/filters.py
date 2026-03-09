@@ -1,5 +1,4 @@
 import numpy as np
-from scipy import signal
 
 def get_sampling_frequency(time_array: np.ndarray) -> float:
     """
@@ -34,6 +33,7 @@ def apply_cfc_filter(time: np.ndarray, data: np.ndarray, cfc: float) -> np.ndarr
     # Normalize the frequency
     normal_cutoff = fc / nyq
     
+    from scipy import signal
     # Get the filter coefficients (order 4 for SAE J211)
     b, a = signal.butter(4, normal_cutoff, btype='low', analog=False)
     
@@ -52,6 +52,8 @@ def apply_butterworth_filter(time: np.ndarray, data: np.ndarray, cutoff_freq: fl
         return data.copy()
         
     normal_cutoff = cutoff_freq / nyq
+    
+    from scipy import signal
     b, a = signal.butter(order, normal_cutoff, btype='low', analog=False)
     
     return signal.filtfilt(b, a, data)

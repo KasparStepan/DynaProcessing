@@ -80,6 +80,38 @@ class Curve:
         """Returns minimum value and the time it occurred."""
         idx = np.argmin(self.values)
         return self.values[idx], self.time[idx]
+
+    def to_g(self):
+        """
+        Converts the current values from m/s^2 to Gs.
+        G = 9.80665 m/s^2.
+        """
+        new_values = self.values / 9.80665
+        self.units = "G"
+        return self._update_state(new_values, "to_G")
+
+    def calculate_drag_coefficient(self, v: float, A: float, rho: float = 1.225):
+        """
+        Calculates the drag coefficient Cd = 2 * F / (rho * v^2 * A).
+        Returns a new Curve object representing the dimensionless Drag Coefficient.
+        """
+        if v == 0 or A == 0:
+             raise ValueError("Velocity (v) and Area (A) must be > 0 to calculate drag coefficient.")
+             
+        cd_values = (2.0 * self.values) / (rho * (v**2) * A)
+        
+        # Create a new curve to hold the coefficient
+        new_curve = Curve(
+            time=self.time.copy(),
+            values=cd_values,
+            name=f"{self.name}_Cd",
+            node_id=self.node_id,
+            units="dimensionless",
+            metadata=self.metadata.copy()
+        )
+        new_curve.filter_history = self.filter_history.copy()
+        new_curve.filter_history.append(f"Cd(v={v}, A={A}, rho={rho})")
+        return new_curve
         
     def __len__(self):
         return len(self.time)
