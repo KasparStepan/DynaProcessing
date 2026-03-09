@@ -1,4 +1,4 @@
-# folder_naming_conventions.md
+# Folder naming convention
 
 This document defines the naming conventions for the directories that contain the LS-DYNA simulation results. By following these conventions, the `dynaproc` tool can automatically extract useful information (metadata) without requiring manual input.
 
