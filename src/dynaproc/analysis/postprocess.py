@@ -217,9 +217,96 @@ class Job:
 
                 plt.tight_layout()
                 plt.show()
-            else:
                 for curve in self.processed_curves:
                     fig, ax = plt.subplots(figsize=self.plot_settings.get("figsize", (10, 6)))
                     self._generate_plot(ax, curve)
                     plt.tight_layout()
                     plt.show()
+
+class ComparisonJob:
+    """
+    Interface for directly comparing multiple LS-DYNA simulations (e.g. for Mesh Convergence).
+    Takes a list of directories, extracts a nominated variable from all of them, computes RMSE 
+    against a reference baseline simulation, and automatically plots the overlays and deviations.
+    """
+    def __init__(
+        self,
+        directories: List[Union[str, Path]],
+        variable: str,
+        reference_idx: int = 0,
+        output_pdf: Optional[str] = None,
+        plot_settings: Optional[Dict[str, Any]] = None
+    ):
+        self.directories = [Path(d) for d in directories]
+        self.variable = variable
+        self.reference_idx = reference_idx
+        self.output_pdf = output_pdf
+        self.plot_settings = plot_settings or {}
+        
+        self.curves: List[Curve] = []
+        self.convergence_data: Dict = {}
+        
+    def _extract_curves(self):
+        for idx, directory in enumerate(self.directories):
+            if not directory.exists():
+                print(f"Skipping {directory.name}: Path not found.")
+                continue
+                
+            is_finite = list(directory.glob("All_data.csv")) or list(directory.glob("Accel.csv"))
+            
+            if is_finite:
+                sim = FiniteMassSimulation(directory)
+            else:
+                sim = InfiniteMassSimulation(directory)
+                
+            curve = sim.get_curve(self.variable)
+            if curve:
+                # Rename the curve physically so it tracks which folder it came from
+                curve.name = f"{directory.name}_{self.variable}"
+                self.curves.append(curve)
+            else:
+                print(f"Warning: {self.variable} not found in {directory.name}.")
+
+    def process(self):
+        from dynaproc.analysis.comparison import SimulationComparator
+        
+        self._extract_curves()
+        if len(self.curves) < 2:
+            print("Need at least 2 valid simulations extracted to run a comparison.")
+            return
+            
+        # Run convergence analytics (RMSE sweeps against reference)
+        self.convergence_data = SimulationComparator.convergence_analysis(self.curves, self.reference_idx)
+        print(f"Convergence against baseline '{self.curves[self.reference_idx].name}':")
+        for idx, rmse in enumerate(self.convergence_data['errors']):
+             # Real idx mapping for printing since convergence stripped out the reference index internally
+             target = [c for i, c in enumerate(self.curves) if i != self.reference_idx][idx]
+             print(f"  vs {target.name} -> RMSE: {rmse:.4f}")
+             
+        # Optional Plotting Route
+        if self.output_pdf or not self.output_pdf: # In both jupyter or export modes
+            # We enforce combined plotting so they overlay cleanly
+            fig, ax = plt.subplots(figsize=self.plot_settings.get("figsize", (10, 6)))
+            
+            for idx, curve in enumerate(self.curves):
+                 # Highlight the reference baseline curve by thickening it
+                 lw = 2.5 if idx == self.reference_idx else 1.0
+                 ls = '-' if idx == self.reference_idx else '--'
+                 alpha = 1.0 if idx == self.reference_idx else 0.8
+                 
+                 ax.plot(curve.time, curve.values, label=curve.name, linewidth=lw, linestyle=ls, alpha=alpha)
+                 
+            ax.set_title(self.plot_settings.get("title", f"Convergence Comparison: {self.variable}"))
+            ax.set_xlabel("Time [s]")
+            ax.set_ylabel(self.curves[0].units if self.curves[0].units else "Value")
+            ax.grid(True, linestyle='-', alpha=0.6)
+            ax.legend(loc='best')
+            
+            if self.output_pdf:
+                with PdfPages(self.output_pdf) as pdf:
+                    pdf.savefig(fig)
+                    plt.close(fig)
+                print(f"Comparison report exported to {self.output_pdf}")
+            else:
+                plt.tight_layout()
+                plt.show()
