@@ -7,10 +7,6 @@ from dynaproc.analysis.filters import (
     apply_moving_average_filter
 )
 
-from dynaproc.analysis.statistics import StatisticalAnalyzer
-from dynaproc.analysis.events import EventDetector
-from dynaproc.analysis.comparison import SimulationComparator
-
 class Curve:
     """
     Represents a single time-series data curve extracted from LS-DYNA results.
@@ -122,30 +118,35 @@ class Curve:
         Detects local maximums across the time-series array.
         Returns a dictionary containing peak indices, times, and values.
         """
+        from dynaproc.analysis.statistics import StatisticalAnalyzer
         return StatisticalAnalyzer.peak_detection(self.values, self.time, prominence, distance)
         
     def get_settling_time(self, tolerance: float = 0.05, reference_window: float = 0.1) -> Dict:
         """
         Calculates the exact timestamp when the curve value stabilizes within a tolerance band.
         """
+        from dynaproc.analysis.statistics import StatisticalAnalyzer
         return StatisticalAnalyzer.settling_time(self.values, self.time, tolerance, reference_window)
         
     def get_dominant_frequencies(self, num_freqs: int = 5) -> Dict:
         """
         Performs Fast-Fourier Transform (FFT) frequency spectrum analysis to find primary oscillations.
         """
+        from dynaproc.analysis.statistics import StatisticalAnalyzer
         return StatisticalAnalyzer.frequency_analysis(self.values, self.time, num_frequencies)
         
     def detect_deployment(self, threshold_factor: float = 0.1) -> Dict:
         """
         Detects deployment initiation by tracking when the curve breaches a threshold.
         """
+        from dynaproc.analysis.events import EventDetector
         return EventDetector.detect_deployment(self.values, self.time, threshold_factor)
         
     def check_oscillations(self, min_frequency: float = 0.1, max_frequency: float = 10.0) -> Dict:
         """
         Analyzes the trace using FFT to determine if there is an active physical oscillation.
         """
+        from dynaproc.analysis.events import EventDetector
         return EventDetector.detect_oscillations(self.values, self.time, min_frequency, max_frequency)
         
     def compare_rmse(self, other_curve: 'Curve') -> float:
@@ -153,6 +154,7 @@ class Curve:
         Interpolates this curve and another disjoint curve to a single temporal baseline, 
         then evaluates and returns the explicit Root Mean Square Error (RMSE) difference bounded between them.
         """
+        from dynaproc.analysis.comparison import SimulationComparator
         return SimulationComparator.calculate_rmse(self, other_curve)
         
     def get_difference(self, other_curve: 'Curve') -> 'Curve':
@@ -160,6 +162,7 @@ class Curve:
         Takes another curve, aligns them temporally, and returns a newly synthesized Curve
         mapping the explicit vector math of (other_curve - this).
         """
+        from dynaproc.analysis.comparison import SimulationComparator
         return SimulationComparator.calculate_differences(self, other_curve)
         
     def __len__(self):

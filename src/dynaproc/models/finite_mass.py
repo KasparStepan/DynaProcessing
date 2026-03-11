@@ -18,8 +18,8 @@ class FiniteMassSimulation(BaseSimulation):
         # Try to parse metadata from directory name
         try:
             self.metadata = parse_finite_mass_directory(self.dir_path)
-        except ValueError as e:
-            warnings.warn(str(e))
+        except ValueError:
+            self.metadata = {}
             
         self.curves: Dict[str, Dict[str, Curve]] = {}
         
